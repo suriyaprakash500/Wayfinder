@@ -31,6 +31,13 @@ LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
 CHUNK_SIZE = 512  # Characters per chunk
 CHUNK_OVERLAP = 50  # Overlap between chunks
 
+# === Semantic Cache Configuration ===
+CACHE_ENABLED = os.getenv("CACHE_ENABLED", "true").lower() == "true"
+CACHE_PERSIST_DIR = PROJECT_ROOT / os.getenv("CACHE_PERSIST_DIR", "data/semantic_cache")
+CACHE_SIMILARITY_THRESHOLD = float(os.getenv("CACHE_SIMILARITY_THRESHOLD", "0.92"))
+CACHE_TTL_SECONDS = int(os.getenv("CACHE_TTL_SECONDS", "86400"))  # 24 hours
+CACHE_MAX_ENTRIES = int(os.getenv("CACHE_MAX_ENTRIES", "1000"))
+
 # === Supported File Types ===
 SUPPORTED_EXTENSIONS = {
     ".pdf",
@@ -47,6 +54,7 @@ def ensure_directories():
     DATA_DIR.mkdir(exist_ok=True)
     DOCUMENTS_DIR.mkdir(exist_ok=True)
     CHROMA_PERSIST_DIR.mkdir(parents=True, exist_ok=True)
+    CACHE_PERSIST_DIR.mkdir(parents=True, exist_ok=True)
 
 
 if __name__ == "__main__":

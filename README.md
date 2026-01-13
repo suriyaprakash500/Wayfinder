@@ -12,6 +12,7 @@ A **privacy-first** Retrieval-Augmented Generation (RAG) system that runs **100%
 - 🔒 **Privacy-First**: All processing happens on your device
 - 📄 **Document Understanding**: Parse PDFs, DOCX, Markdown, PPTX, and more
 - 💬 **Smart Chat**: Ask questions about your career and get personalized answers
+- ⚡ **Semantic Caching**: Instant responses for similar queries (no repeated LLM calls)
 - 💰 **Zero API Costs**: No subscriptions, no usage fees
 
 ### Career Tools
@@ -118,9 +119,12 @@ Wayfinder/
 │   ├── config.py           # Configuration management
 │   ├── document_loader.py  # Document parsing (PDF, DOCX, etc.)
 │   ├── vector_store.py     # ChromaDB vector database
+│   ├── semantic_cache.py   # Semantic query caching
 │   ├── rag_engine.py       # RAG pipeline
 │   └── career_tools.py     # Career coaching features
-├── data/                   # Vector database storage
+├── data/
+│   ├── chromadb/           # Vector database storage
+│   └── semantic_cache/     # Query cache storage
 ├── documents/              # Your personal documents (gitignored)
 ├── app.py                  # Main application with Gradio UI
 ├── requirements.txt        # Python dependencies
@@ -154,8 +158,19 @@ Ask natural language questions about your career:
 
 **Special Commands:**
 - `/stats` - Show system statistics
+- `/cache` - Show semantic cache statistics
+- `/clearcache` - Clear cached responses
 - `/reindex` - Re-scan and index documents
 - `/help` - Show help message
+
+### ⚡ Semantic Caching
+The app automatically caches your queries and responses. When you ask a similar question:
+- **Instant response** — No LLM call needed
+- **92% similarity threshold** — Only truly similar queries hit cache
+- **24-hour TTL** — Cached responses expire automatically
+- **Auto-invalidation** — Cache clears when you upload new documents
+
+Use `/cache` to see cache statistics and `/clearcache` to force fresh responses.
 
 ### 🎯 Skills Analysis Tab
 1. Click **"Extract My Skills"** to analyze your documents
@@ -203,7 +218,7 @@ This application is designed with privacy as the core principle:
 | 4 | Cover Letter Generator | ✅ Complete |
 | 4 | Quiz Generator | ✅ Complete |
 | 4 | Flashcard Generator | ✅ Complete |
-| 5 | Semantic Caching | 🔜 Planned |
+| 5 | Semantic Caching | ✅ Complete |
 | 5 | Web Search Agent | 🔜 Planned |
 | 6 | UI Polish | ✅ Complete |
 
@@ -225,4 +240,4 @@ Built with:
 
 ---
 
-*Created: 2026-01-03 | Updated: 2026-01-11*
+*Created: 2026-01-03 | Updated: 2026-01-13*

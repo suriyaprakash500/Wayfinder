@@ -15,6 +15,7 @@ from rich.markdown import Markdown
 
 from .document_loader import DocumentLoader, Document
 from .vector_store import VectorStore, SearchResult, get_ollama_embedding_function, get_default_embedding_function
+from .semantic_cache import SemanticCache, CacheEntry, CacheStats
 from .config import (
     OLLAMA_MODEL, 
     OLLAMA_EMBED_MODEL,
@@ -22,6 +23,11 @@ from .config import (
     CHROMA_PERSIST_DIR,
     CHUNK_SIZE,
     CHUNK_OVERLAP,
+    CACHE_ENABLED,
+    CACHE_PERSIST_DIR,
+    CACHE_SIMILARITY_THRESHOLD,
+    CACHE_TTL_SECONDS,
+    CACHE_MAX_ENTRIES,
     ensure_directories
 )
 
@@ -54,7 +60,8 @@ class RAGEngine:
         persist_dir: str = None,
         llm_model: str = None,
         embed_model: str = None,
-        use_ollama_embeddings: bool = True
+        use_ollama_embeddings: bool = True,
+        cache_enabled: bool = None
     ):
         """
         Initialize the RAG engine.
@@ -65,6 +72,7 @@ class RAGEngine:
             llm_model: Ollama model name for generation
             embed_model: Model name for embeddings
             use_ollama_embeddings: Use Ollama for embeddings (vs sentence-transformers)
+            cache_enabled: Enable semantic caching (default: from config)
         """
         ensure_directories()
         
@@ -73,6 +81,7 @@ class RAGEngine:
         self.llm_model = llm_model or OLLAMA_MODEL
         self.embed_model = embed_model or OLLAMA_EMBED_MODEL
         self.use_ollama_embeddings = use_ollama_embeddings
+        self.cache_enabled = cache_enabled if cache_enabled is not None else CACHE_ENABLED
         
         # Initialize components
         self.document_loader = DocumentLoader(
@@ -83,6 +92,16 @@ class RAGEngine:
             persist_dir=self.persist_dir,
             table_name="career_documents"
         )
+        
+        # Initialize semantic cache
+        self.semantic_cache = None
+        if self.cache_enabled:
+            self.semantic_cache = SemanticCache(
+                persist_dir=str(CACHE_PERSIST_DIR),
+                similarity_threshold=CACHE_SIMILARITY_THRESHOLD,
+                ttl_seconds=CACHE_TTL_SECONDS,
+                max_entries=CACHE_MAX_ENTRIES
+            )
         
         self._ollama_client = None
         self._initialized = False
@@ -119,6 +138,10 @@ class RAGEngine:
         # Initialize vector store
         self.vector_store.initialize(embed_fn)
         
+        # Initialize semantic cache with same embedding function
+        if self.semantic_cache:
+            self.semantic_cache.initialize(embed_fn)
+        
         self._initialized = True
         console.print("\n[bold green]✓ RAG Engine ready![/bold green]\n")
         
@@ -144,13 +167,18 @@ class RAGEngine:
         # Index in vector store
         chunks_indexed = self.vector_store.add_documents(documents)
         
+        # Invalidate cache when documents change
+        if chunks_indexed > 0 and self.semantic_cache:
+            self.semantic_cache.invalidate()
+        
         return chunks_indexed
         
     def query(
         self, 
         question: str, 
         n_context: int = 5,
-        show_sources: bool = True
+        show_sources: bool = True,
+        use_cache: bool = True
     ) -> RAGResponse:
         """
         Query the knowledge base and generate a response.
@@ -159,12 +187,25 @@ class RAGEngine:
             question: User's question
             n_context: Number of context chunks to retrieve
             show_sources: Whether to include source information
+            use_cache: Whether to check/use semantic cache
             
         Returns:
             RAGResponse with answer and sources
         """
         if not self._initialized:
             self.initialize()
+        
+        # Check semantic cache first
+        if use_cache and self.semantic_cache and self.semantic_cache.enabled:
+            cached = self.semantic_cache.get(question)
+            if cached:
+                console.print("[bold green]⚡ Cache hit - returning instant response[/bold green]")
+                return RAGResponse(
+                    answer=cached.response + "\n\n*⚡ Cached response*",
+                    sources=cached.sources if show_sources else [],
+                    context_used="[from cache]",
+                    model=self.llm_model
+                )
             
         # Retrieve relevant context
         console.print(f"\n[dim]🔍 Searching for relevant context...[/dim]")
@@ -196,6 +237,15 @@ class RAGEngine:
         console.print(f"[dim]🤖 Generating response with {self.llm_model}...[/dim]")
         
         answer = self._generate_response(question, context)
+        
+        # Store in cache for future similar queries
+        if use_cache and self.semantic_cache and self.semantic_cache.enabled:
+            self.semantic_cache.put(
+                query=question,
+                response=answer,
+                sources=sources,
+                context=context
+            )
         
         response = RAGResponse(
             answer=answer,
@@ -265,6 +315,7 @@ Please provide a helpful, specific answer based on the context above."""
     def get_stats(self) -> Dict:
         """Get statistics about the RAG engine."""
         vs_stats = self.vector_store.get_stats() if self._initialized else {}
+        cache_stats = self.semantic_cache.get_stats() if self.semantic_cache else {"enabled": False}
         
         return {
             "initialized": self._initialized,
@@ -272,8 +323,17 @@ Please provide a helpful, specific answer based on the context above."""
             "embed_model": self.embed_model,
             "documents_dir": self.documents_dir,
             "use_ollama_embeddings": self.use_ollama_embeddings,
-            "vector_store": vs_stats
+            "cache_enabled": self.cache_enabled,
+            "vector_store": vs_stats,
+            "semantic_cache": cache_stats
         }
+    
+    def clear_cache(self):
+        """Clear the semantic cache."""
+        if self.semantic_cache:
+            self.semantic_cache.clear()
+            return True
+        return False
 
 
 def display_response(response: RAGResponse):

@@ -9,10 +9,16 @@ from .config import (
     OLLAMA_EMBED_MODEL,
     DOCUMENTS_DIR,
     CHROMA_PERSIST_DIR,
+    CACHE_ENABLED,
+    CACHE_PERSIST_DIR,
+    CACHE_SIMILARITY_THRESHOLD,
+    CACHE_TTL_SECONDS,
+    CACHE_MAX_ENTRIES,
     ensure_directories,
 )
 from .document_loader import DocumentLoader, Document, DocumentChunk
 from .vector_store import VectorStore, get_ollama_embedding_function, get_default_embedding_function, SearchResult
+from .semantic_cache import SemanticCache, CacheEntry, CacheStats
 from .rag_engine import RAGEngine, RAGResponse
 from .career_tools import (
     CareerTools,
@@ -29,6 +35,11 @@ __all__ = [
     "OLLAMA_EMBED_MODEL", 
     "DOCUMENTS_DIR",
     "CHROMA_PERSIST_DIR",
+    "CACHE_ENABLED",
+    "CACHE_PERSIST_DIR",
+    "CACHE_SIMILARITY_THRESHOLD",
+    "CACHE_TTL_SECONDS",
+    "CACHE_MAX_ENTRIES",
     "ensure_directories",
     # Document Loading
     "DocumentLoader",
@@ -39,6 +50,10 @@ __all__ = [
     "get_ollama_embedding_function",
     "get_default_embedding_function",
     "SearchResult",
+    # Semantic Cache
+    "SemanticCache",
+    "CacheEntry",
+    "CacheStats",
     # RAG Engine
     "RAGEngine",
     "RAGResponse",
